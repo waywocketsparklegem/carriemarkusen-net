@@ -370,9 +370,9 @@ function entryHtml() {
 // both keyword screens: new picks a word, load types one in
 function keywordHtml() {
   const isNew = screen === "newkw";
-  return `<div class="kind">${isNew ? "new" : "load"}</div>
+  return `<div class="kind">${isNew ? "prompts to explore the space between us" : "load"}</div>
     <form class="entry kw" id="kw-form" autocomplete="off">
-      <h2>${isNew ? "pick a keyword for the two of you." : "what's your keyword?"}</h2>
+      <h2>${isNew ? "pick a keyword" : "what's your keyword?"}</h2>
       <div class="kw-row">
         <input id="kw" type="text" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="keyword">
         <button type="submit">${isNew ? "next" : "go"}</button>
