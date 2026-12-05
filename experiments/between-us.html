@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>between-us</title>
+<meta name="description" content="a deck for two people who already know each other.">
+<link rel="icon" href="../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..400;1,100..400&display=swap" rel="stylesheet">
+<!--
+  between-us (2026-12-04; was compatibility-test). A deck of cards for two people who already know each other,
+  out at dinner. Version 1, a scored game-show game ending in a receipt, is in git history (commit 7608cab).
+
+  Two people take turns, one phone between them. On your turn you pick a kind of card (conversation; pen,
+  paper and the table; a walk; room to get close), get one prompt that's yours alone, think it
+  through or do it, then share it while the other just listens. Nothing is secret: both see the kind chosen and
+  the card (Carrie: more fun that way). Top right: each person's cards done out of the
+  whole deck ("carrie 4/76 · sam 3/76"); on the choose screen each kind shows how many of it the person
+  whose turn it is has done (conversation 3/48). Tap when you're done and the phone goes across.
+  A card one person had can come round to the other later, at random (a callback), never straight away. No score, no timers, no
+  ending; nobody is expected to get through everything in one night. Swipe right, the back link or the left arrow
+  key: back one step.
+
+  The welcome card has two choices. "new" asks the couple to pick a keyword (refused if it's already in
+  use on this phone), then their names. "load" asks for the keyword and goes straight back
+  to where they were; nobody gets a card they've already passed. Saved in localStorage on this phone only (Carrie
+  chose that over a synced database): it survives reloads, closed tabs and crashes, not a cleared browser or a
+  different phone.
+
+  Each card has a depth, 1 to 3. A person's first two cards are always 1s, then deeper ones mix in.
+
+-->
+<style>
+:root {
+  --black: #000000;
+  --white: #fcfcfc;
+  --gray: #a8a8a8;
+  --dim: #5e5e5e;
+  --green: #03f900;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--black);
+  color: var(--white);
+  font-family: var(--mono);
+  font-weight: 200;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- layout ---------- */
+.table {
+  position: relative; height: 100dvh;
+  display: grid; grid-template-rows: auto 1fr auto; gap: 16px;
+  padding: calc(20px + var(--safe-top)) 20px calc(18px + var(--safe-bottom));
+}
+.top, .bottom {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 12px; color: var(--gray);
+}
+#who { min-width: 0; margin-left: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bottom button {
+  background: none; border: 0; padding: 10px 0; margin: -10px 0;
+  font: inherit; color: var(--gray); cursor: pointer;
+}
+.bottom button:disabled { visibility: hidden; }
+.bottom .hint { color: var(--dim); font-style: italic; }
+
+.deck {
+  position: relative; align-self: center; justify-self: center;
+  width: min(100%, 440px, calc((100dvh - 150px) * 5 / 7)); aspect-ratio: 5 / 7;
+  cursor: pointer; touch-action: pan-y; outline: none;
+}
+/* the cards underneath: just their edges */
+.deck::before, .deck::after {
+  content: ""; position: absolute; inset: 0; border-radius: 16px;
+  border: 1px solid rgba(252, 252, 252, .12);
+}
+.deck::before { transform: translate(5px, 6px); }
+.deck::after { transform: translate(10px, 12px); border-color: rgba(252, 252, 252, .06); }
+
+.card {
+  position: absolute; inset: 0; z-index: 1;
+  display: grid; grid-template-rows: auto 1fr;
+  padding: 26px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(252, 252, 252, .28);
+  background: var(--black);
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .45s ease;
+}
+.card .kind { font-size: 12px; color: var(--gray); }
+.card .text {
+  align-self: center;
+  font-size: clamp(19px, 5.6vw, 27px); line-height: 1.4; font-weight: 300;
+  text-wrap: pretty;
+}
+.card .text p { margin: 0 0 .8em; }
+.card .text p:last-child { margin-bottom: 0; }
+
+/* the welcome card */
+.entry { align-self: center; }
+/* the first card: new and load, centered both ways in the whole card */
+.entry.home { grid-row: 1 / -1; align-self: center; justify-self: center; }
+.entry.home .opt:last-child { margin-bottom: 0; }
+.opt {
+  display: block; background: none; border: 0; padding: 0; margin: 0 0 2.2em; cursor: pointer;
+  font: inherit; font-size: clamp(19px, 5.6vw, 27px); font-weight: 300; color: var(--white); text-align: left;
+}
+.opt::before { content: "> "; color: var(--green); }
+.opt:not(.small) { padding-left: 2ch; text-indent: -2ch; }   /* wrapped lines line up under the text, not the > */
+.kw label { display: block; font-size: 12px; color: var(--gray); margin-bottom: 10px; }
+.kw-row { display: flex; gap: 12px; align-items: baseline; }
+.kw input {
+  flex: 1; min-width: 0; background: none; border: 0; border-bottom: 1px solid var(--gray); border-radius: 0;
+  padding: 6px 0; font: inherit; font-size: max(16px, min(5vw, 22px)); font-weight: 300; color: var(--white);
+  outline: none; user-select: text; -webkit-user-select: text;
+}
+.kw input:focus { border-bottom-color: var(--green); }
+.kw button[type=submit] {
+  background: none; border: 0; padding: 6px 0; cursor: pointer;
+  font: inherit; font-size: max(16px, min(5vw, 22px)); font-weight: 300; color: var(--green);
+}
+.kw button[type=submit]::before { content: "[ "; color: var(--gray); }
+.kw button[type=submit]::after { content: " ]"; color: var(--gray); }
+.kw-note { font-size: 12px; line-height: 1.6; color: var(--dim); margin: 14px 0 0; }
+
+.entry h2 { font-size: clamp(19px, 5.6vw, 27px); line-height: 1.4; font-weight: 300; margin: 0 0 1em; }
+.opt.small { font-size: clamp(16px, 4.6vw, 21px); margin: 0; padding: 8px 0; color: var(--gray); }
+.opt.small:hover, .opt.small:focus-visible { color: var(--white); }
+.opt.small { display: flex; align-items: baseline; width: 100%; }
+.opt.small::before { white-space: pre; flex: none; }
+.opt .label { flex: 1; }
+.opt .count { margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--dim); }
+.kw label.second { margin-top: 22px; }
+
+.card.leaving-left  { transform: translate(-115%, -2%) rotate(-7deg); opacity: 0; }
+.card.leaving-right { transform: translate(115%, -2%) rotate(7deg); opacity: 0; }
+.card.arriving { transform: translateY(14px) scale(.975); opacity: 0; transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* cards fade instead of sliding */
+  .card.leaving-left, .card.leaving-right, .card.arriving { transform: none; }
+}
+@media (min-width: 700px) {
+  .card { padding: 34px 32px; }
+  .card .text, .entry h2 { font-size: 26px; }
+}
+</style>
+</head>
+<body>
+<div class="table">
+  <div class="top"><span>between-us</span><span id="who"></span></div>
+
+  <main class="deck" id="deck" role="button" tabindex="0" aria-label="Next card">
+    <article class="card" id="card" aria-live="polite"></article>
+  </main>
+
+  <div class="bottom">
+    <button id="back">&lt; back</button>
+    <span class="hint" id="hint"></span>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   THE CARDS, grouped by kind. Each card is [depth, text]: 1 light,
+   2 a bit more personal, 3 closer to the bone. Depth is only a warm-up:
+   a person's first two cards are always 1s (when the kind has any left),
+   then 2s and 3s mix in. Within that it's random.
+   "room to get close" holds the physical cards: only for when
+   you have the space (and the mood) for them.
+   Edit freely. Keep them concrete; no improv, no quizzing each other, no
+   "both do it, then compare", listening, compliments and grievances are welcome; say them like a friend would, not like a worksheet.
+   ===================================================================== */
+const CARDS = {
+  "conversation": [
+    [1, "talk {them} through how you work out 17 times 6 in your head, every step, out loud."],
+    [1, "describe exactly what {them's} face does when they're concentrating. they've never seen it."],
+    [1, "describe something {them} does in their sleep."],
+    [1, "describe {them's} laugh to them."],
+    [1, "how can you tell, from across a room, that {them} is ready to leave a party?"],
+    [1, "which of {them's} phrases have you started saying yourself?"],
+    [2, "which of {them's} stories have you heard the most times?"],
+    [1, "look around. tell {them} a detail you think they missed."],
+    [1, "tell {them} about your week, but only the parts too small to ever mention."],
+    [1, "ask {them} to name something they've never understood. explain it."],
+    [1, "what's something around the house you do your own way, even though you know it's not the right way?"],
+    [1, "describe a meal from your childhood in enough detail that {them} could cook it."],
+    [1, "what's the strangest thing about {them}? be specific. they'll want to know."],
+    [2, "is there anything strange you'd like to share?"],
+    [2, "point out one of {them's} habits."],
+    [2, "describe your favorite things to do when you're home alone."],
+    [2, "what's something you changed because of {them}?"],
+    [2, "what's in your home only because of {them}, that you'd quietly get rid of?"],
+    [2, "what's in your home because of {them} that you'd never get rid of?"],
+    [2, "what's a sentence you rehearsed recently before you said it out loud?"],
+    [2, "what would {them} at twelve years old have made of you?"],
+    [2, "if you'd met {them} ten years earlier, would it have worked?"],
+    [2, "which of your opinions has {them} changed?"],
+    [1, "what's a rule you're proud of breaking?"],
+    [3, "which moment of your life would you like to watch as a film?"],
+    [1, "complain about anything. {them's} only job is to agree with you."],
+    [1, "describe something random that reminds you of {them}."],
+    [2, "what's something about {them} you've bragged about? who did you tell?"],
+    [1, "air one tiny grievance about {them}. the pettier the better. they just say \"fair.\""],
+    [2, "name one small thing {them} does that you've quietly decided to live with."],
+    [2, "what's a habit of {them's} that used to annoy you and now you'd miss?"],
+    [2, "tell {them} something you think they'd love but would never ask for."],
+    [1, "open your photos to this date in an earlier year. tell {them} what was just outside the frame."],
+    [1, "show {them} your last five searches. no deleting."],
+    [1, "read your most recent note out loud, with no context."],
+    [1, "show {them} a place saved in your maps that you've never been to."],
+    [2, "find the last photo you took before you met {them}. what was happening that week?"],
+    [2, "find the oldest message between you and {them}. read it out loud."]
+  ],
+  "pen, paper and the table": [
+    [1, "draw a map of a place that's important to you, or that you remember really well. walk {them} through it."],
+    [1, "draw the view from your side of the bed, the one {them} never sees."],
+    [1, "draw {them's} ear."],
+    [1, "forge {them's} signature from memory. they sign underneath it."],
+    [1, "write {them's} name over and over until it stops looking like a word."],
+    [1, "make rubbings of three textures in this room on a napkin: a coin, the menu, the grain of the table. date it."],
+    [1, "press something from each part of the meal into a napkin: a crumb, a smear, a seed. sign it and date it."],
+    [1, "draw {them}."],
+    [1, "draw your family tree as far back as you can."],
+    [2, "draw your body's old injuries and scars on an outline. tell the story of each one."],
+    [2, "write instructions for looking after you when you're sick."],
+    [2, "lay out the place you first met {them} with what's on the table. walk them through what you remember."],
+    [2, "lay down a sugar packet for every year you've been together. say one word for each year."]
+  ],
+  "a walk": [
+    [1, "you choose every turn on the way. you can't take the usual route."],
+    [1, "take {them} into the first place still open that neither of you has been inside."],
+    [1, "find something on a street you both know that {them} has never noticed. show them."]
+  ],
+  "room to get close": [
+    [1, "sit beside {them} for the next turn instead of across from them."],
+    [1, "press your foot against {them's} under the table, and keep it there until the next turn."],
+    [1, "trace a word on {them's} palm with one finger. they read it with their eyes closed."],
+    [1, "hold {them's} hand across the table for the whole of the next turn."],
+    [2, "hold {them's} hand under the table and describe it with your eyes closed."],
+    [2, "point to your favorite thing on {them}."],
+    [2, "kiss {them} somewhere you never usually do. the inside of the wrist counts."],
+    [2, "find {them's} pulse and count it, without talking."],
+    [2, "whisper something in {them's} ear that you'd never say at a normal volume."],
+    [3, "rest your forehead against {them's}. that's the whole card."],
+    [2, "describe {them} the way you would to someone about to meet them for the first time."],
+    [3, "what's something from your life before {them} that you let go of?"],
+    [2, "what did you almost say recently, to anyone, and didn't?"],
+    [2, "tell {them} a true story you don't usually share. it can be very small."],
+    [2, "what's a rule between you and {them} that's never been said out loud? say it."],
+    [3, "walk {them} through every time you've moved, from the first home you remember. why you left each one."],
+    [3, "what's a night from before you met {them} that you still think about? tell it slowly."],
+    [3, "what's something about yourself you've never been able to explain?"],
+    [2, "share a problem you're carrying. {them} can't give advice, only ask questions."],
+    [2, "tell {them} about a time you watched them do something well."],
+    [3, "say the compliment you think about {them} most often and rarely say."],
+    [2, "when was the last time you were annoyed with {them} and didn't say so? say it now. it's expired."],
+    [3, "tell {them's} life story as you understand it. they can't correct you until the end."]
+  ]
+};
+
+const KINDS = Object.keys(CARDS);
+
+/* =====================================================================
+   How a night works (Carrie, 2026-12-04): two people take turns. On your
+   turn you pick a kind of card, get one prompt that's yours alone, think
+   it through or do it, then share it while the other just listens. Then
+   the phone goes across. Each person has their own deck: a card one of
+   you had can come round to the other later at random, never straight
+   away. Nobody is expected to get through everything in one night.
+
+   Partnerships: a keyword the couple picks, saved on this phone only
+   (localStorage "between-us-v5:<keyword>"): names, whose turn, the card
+   showing, every card each person has passed, a log for callbacks, and
+   the trail for back. Saved at every step, so a reload or crash loses
+   nothing. Every night has a keyword: "new" asks for one first.
+   ===================================================================== */
+const P_PREFIX = "between-us-v5:";
+// keywords saved before 2026-12-05 were cleared at Carrie's request: anything from
+// an older version of this page is removed on load
+try {
+  Object.keys(localStorage).filter(k => k.startsWith("between-us-") && !k.startsWith(P_PREFIX)).forEach(k => localStorage.removeItem(k));
+} catch (e) {}
+const CALLBACK_AFTER = 6;   // turns before a card the other person had can come round to you
+const $ = s => document.querySelector(s);
+const cardEl = $("#card"), deckEl = $("#deck"), backBtn = $("#back"), hint = $("#hint"), who = $("#who");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const kindOf = id => id.split(":")[0];
+const ALL = KINDS.flatMap(k => CARDS[k].map((_, n) => k + ":" + n));
+const normalize = s => s.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 40);
+
+function cardData(id) { const [k, n] = id.split(":"); const [depth, text] = CARDS[k][+n]; return { kind: k, depth, text }; }
+// {them} is the partner of whoever's turn it is
+function fill(text, p) {
+  const them = esc(P.people[1 - p]);
+  return esc(text).replace(/\{them&#39;s\}/g, them + "&#39;s").replace(/\{them\}/g, them);
+}
+
+function blank(name) {
+  return { name, people: ["", ""], turn: 0, screen: "names", current: null, seen: [[], []], log: [], trail: [], turns: 0 };
+}
+function loadP(name) {
+  try {
+    const p = JSON.parse(localStorage.getItem(P_PREFIX + name));
+    if (!p || !Array.isArray(p.seen)) return null;
+    // cards edited out of the deck since last time are dropped
+    p.seen = p.seen.map(list => list.filter(id => ALL.includes(id)));
+    p.log = (p.log || []).filter(l => ALL.includes(l.id));
+    p.trail = (p.trail || []).filter(t => ALL.includes(t.id));
+    if (p.current && !ALL.includes(p.current)) { p.current = null; if (p.screen === "card") p.screen = "choose"; }
+    p.name = name;
+    return p;
+  } catch (e) { return null; }
+}
+function saveP() {
+  if (!P || !P.name) return;
+  try { localStorage.setItem(P_PREFIX + P.name, JSON.stringify(P)); } catch (e) {}
+}
+
+let P = null;            // this night
+let screen = "entry";    // entry, names, choose, card
+let busy = false;
+let note = "";           // a one-time line in the hint spot
+
+/* ---------- dealing ---------- */
+function deal(p, kind) {
+  const ids = ALL.filter(id => kindOf(id) === kind);
+  let pool = ids.filter(id => !P.seen[p].includes(id));
+  if (!pool.length) {   // this person has had every card of this kind: those start over
+    P.seen[p] = P.seen[p].filter(id => kindOf(id) !== kind);
+    pool = ids;
+  }
+  // warm-up: a person's first two cards are light ones, if this kind has any left
+  const warm = P.seen[p].length < 2;
+  if (warm && pool.some(id => cardData(id).depth === 1)) pool = pool.filter(id => cardData(id).depth === 1);
+  const weight = id => {
+    const d = cardData(id).depth;
+    // after the warm-up: mostly 2s at first, then 3s get likelier
+    let w = warm ? 1 : P.seen[p].length < 5 ? [0, 1, 2, .5][d] : [0, 1, 2, 2][d];
+    const other = P.log.find(l => l.id === id && l.p !== p);   // the other person had this one
+    if (other && P.turns - other.at < CALLBACK_AFTER) w *= .05;   // callbacks are random, just never straight away
+    return w;
+  };
+  const ws = pool.map(weight), total = ws.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < pool.length; i++) { if ((r -= ws[i]) <= 0) return pool[i]; }
+  return pool[pool.length - 1];
+}
+
+/* ---------- the cards ---------- */
+function entryHtml() {
+  return `<div class="entry home">
+      <button class="opt" data-act="new">new</button>
+      <button class="opt" data-act="resume">load</button>
+    </div>`;
+}
+// both keyword screens: new picks a word, load types one in
+function keywordHtml() {
+  const isNew = screen === "newkw";
+  return `<div class="kind">${isNew ? "new" : "load"}</div>
+    <form class="entry kw" id="kw-form" autocomplete="off">
+      <h2>${isNew ? "pick a keyword for the two of you." : "what's your keyword?"}</h2>
+      <div class="kw-row">
+        <input id="kw" type="text" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="keyword">
+        <button type="submit">${isNew ? "next" : "go"}</button>
+      </div>
+      <p class="kw-note" id="kw-note">${isNew
+        ? "it saves your place on this phone. next time, choose load and type it in."
+        : "the word you picked when you started, on this phone."}</p>
+    </form>`;
+}
+function namesHtml() {
+  return `<div class="kind">${P.name ? esc(P.name) : "tonight"}</div>
+    <form class="entry kw" id="names-form" autocomplete="off">
+      <h2>who's at the table?</h2>
+      <label for="n0">one of you</label>
+      <div class="kw-row"><input id="n0" type="text" maxlength="20" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(P.people[0])}"></div>
+      <label for="n1" class="second">and the other</label>
+      <div class="kw-row"><input id="n1" type="text" maxlength="20" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${esc(P.people[1])}"><button type="submit">begin</button></div>
+      <p class="kw-note">you'll take turns. the first name goes first.</p>
+    </form>`;
+}
+function chooseHtml() {
+  const p = P.turn;
+  return `<div class="kind">${esc(P.people[p])}'s turn</div>
+    <div class="entry">
+      <h2>${esc(P.people[p])}, pick a kind of card.</h2>
+      ${KINDS.map(k => {
+        // how many of this kind this person has done, out of how many there are
+        const done = new Set(P.log.filter(l => l.p === p && kindOf(l.id) === k).map(l => l.id)).size;
+        const total = CARDS[k].length;
+        return `<button class="opt small" data-kind="${esc(k)}"><span class="label">${esc(k)}</span><span class="count">${done}/${total}</span></button>`;
+      }).join("")}
+    </div>`;
+}
+function cardHtml() {
+  const c = cardData(P.current);
+  return `<div class="kind">${esc(P.people[P.turn])} &middot; ${esc(c.kind)}</div><div class="text"><p>${fill(c.text, P.turn)}</p></div>`;
+}
+function htmlFor() {
+  return { entry: entryHtml, newkw: keywordHtml, resume: keywordHtml, names: namesHtml, choose: chooseHtml, card: cardHtml }[screen]();
+}
+
+function render(html) {
+  cardEl.innerHTML = html;
+  if (screen === "entry") wireEntry();
+  if (screen === "newkw" || screen === "resume") wireKeyword();
+  if (screen === "names") wireNames();
+  if (screen === "choose") wireChoose();
+}
+function wireEntry() {
+  cardEl.querySelector("[data-act=new]").addEventListener("click", () => { P = null; go("newkw", "next"); });
+  cardEl.querySelector("[data-act=resume]").addEventListener("click", () => { P = null; go("resume", "next"); });
+}
+function wireKeyword() {
+  const input = cardEl.querySelector("#kw"), msg = cardEl.querySelector("#kw-note");
+  cardEl.querySelector("#kw-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const name = normalize(input.value);
+    if (!name) { input.focus(); return; }
+    const found = loadP(name);
+    const started = found && found.screen !== "names";   // names were entered and the night began
+    if (screen === "newkw" && started) {
+      msg.textContent = `"${name}" is already used on this phone. pick another word, or go back and choose load.`;
+      input.select(); return;
+    }
+    if (screen === "resume" && !found) {
+      msg.textContent = `there's no "${name}" on this phone. check the spelling, or go back and choose new.`;
+      input.select(); return;
+    }
+    input.blur();
+    if (started) {
+      P = found;
+      note = `welcome back, ${P.people[0]} and ${P.people[1]}.`;
+      go(P.screen, "next");
+    } else {
+      P = found || blank(name);
+      go("names", "next");
+    }
+  });
+}
+function wireNames() {
+  const n0 = cardEl.querySelector("#n0"), n1 = cardEl.querySelector("#n1");
+  n0.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); n1.focus(); } });
+  cardEl.querySelector("#names-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const a = n0.value.trim().slice(0, 20), b = n1.value.trim().slice(0, 20);
+    if (!a) { n0.focus(); return; }
+    if (!b) { n1.focus(); return; }
+    n1.blur();
+    P.people = [a, b]; P.turn = 0;
+    note = `"${P.name}" is saved on this phone.`;
+    go("choose", "next");
+  });
+}
+function wireChoose() {
+  cardEl.querySelectorAll("[data-kind]").forEach(b => b.addEventListener("click", () => {
+    P.current = deal(P.turn, b.dataset.kind);
+    go("card", "next");
+  }));
+}
+
+function go(to, dir) {
+  screen = to;
+  if (P && ["names", "choose", "card"].includes(to)) P.screen = to;
+  saveP();
+  show(dir);
+  update();
+}
+function show(dir) {
+  // dir "next": the old card slides off to the left; "back": to the right; none: it just appears
+  const html = htmlFor();
+  if (!dir) { render(html); return; }
+  busy = true;
+  cardEl.className = "card " + (dir === "next" ? "leaving-left" : "leaving-right");
+  setTimeout(() => {
+    cardEl.className = "card arriving";
+    render(html);
+    void cardEl.offsetWidth;          // let the browser see the start position before animating
+    cardEl.className = "card";
+    busy = false;
+  }, 300);
+}
+
+// tapping a card ends that turn: the card is passed, and the phone goes across
+function next() {
+  if (busy || screen !== "card") return;
+  const p = P.turn;
+  if (!P.seen[p].includes(P.current)) P.seen[p].push(P.current);
+  P.log.push({ p, id: P.current, at: P.turns });
+  P.trail.push({ p, id: P.current });
+  if (P.trail.length > 60) P.trail.shift();
+  P.turns++;
+  P.turn = 1 - p;
+  P.current = null;
+  note = "";
+  go("choose", "next");
+}
+function back() {
+  if (busy || screen === "entry") return;
+  note = "";
+  if (screen === "card") { P.current = null; return go("choose", "back"); }   // pick a different kind
+  if (screen === "names") { P = null; return go("newkw", "back"); }
+  if (screen === "newkw" || screen === "resume") return go("entry", "back");
+  // from choosing: back to the last card, as it was
+  const last = P.trail.pop();
+  if (!last) return go(P.turns ? "choose" : "names", "back");
+  P.turns--;
+  P.turn = last.p;
+  P.current = last.id;
+  P.seen[last.p] = P.seen[last.p].filter(id => id !== last.id);
+  P.log = P.log.filter(l => !(l.p === last.p && l.id === last.id && l.at === P.turns));
+  go("card", "back");
+}
+function update() {
+  backBtn.disabled = screen === "entry";
+  // top right: once names are in, how many cards each person has done out of the whole deck
+  if (P && P.people[1] && (screen === "choose" || screen === "card")) {
+    const done = p => new Set(P.log.filter(l => l.p === p).map(l => l.id)).size;
+    who.textContent = P.people.map((n, p) => `${n} ${done(p)}/${ALL.length}`).join(" \u00b7 ");
+  } else who.textContent = P && P.name && screen !== "entry" ? P.name : "";
+  let h = "";
+  if (screen === "choose" && P.people[1]) h = `${P.people[1 - P.turn]} is off duty.`;
+  if (screen === "card") h = P.turns < 2 ? `think it through, then share. ${P.people[1 - P.turn]} listens. tap when you're done.` : "tap when you're done";
+  hint.textContent = note || h;
+}
+
+/* ---------- input: tap, swipe, keys ---------- */
+let down = null;
+deckEl.addEventListener("pointerdown", e => { down = e.target.closest("button, input, form") ? null : { x: e.clientX, y: e.clientY }; });
+deckEl.addEventListener("pointerup", e => {
+  if (!down) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  down = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { dx < 0 ? next() : back(); return; }
+  if (Math.abs(dx) < 12 && Math.abs(dy) < 12) next();
+});
+deckEl.addEventListener("pointercancel", () => { down = null; });
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "BUTTON" || e.target.tagName === "INPUT") return;   // they handle their own keys
+  if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") { e.preventDefault(); next(); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); back(); }
+});
+backBtn.addEventListener("click", back);
+
+/* ---------- start ---------- */
+show();
+update();
+</script>
+
+
+</body>
+</html>

@@ -186,22 +186,180 @@ experiments/        cloud-sim.html (the cloud simulator; renamed cloud-sim 2026-
                     in calm to sensitivity x drop sensitivity in the drop (hitSens(); "sensitivity now" readout). It only
                     changes the hit thresholds, not the loudness used to read sections, so it can't hold a drop open. The logic was checked by running the page's script in node against a synthetic song
                     (fake DOM, WebGL and audio); the visuals still need Carrie's eyes.
-                    compatibility-test.html (2026-12-03): "The Compatibility Test", a dinner game for long-term couples,
-                    standalone like goo-dubstep (in the tree under experience/, new tab; short address
-                    carriemarkusen.net/compatibility = compatibility.html, a redirect). Carrie said to ignore the site's
-                    branding rules for it: its own look (gingham tablecloth, paper cards, Shrikhand/Caveat/Courier Prime/DM Sans,
-                    capitals allowed). One phone passed across the table ("pass the phone" screens in each player's color).
-                    Seating (names + marker colors) > menu (small plates 8 / dinner 3x5 / tasting menu 4x6 prompts) > house
-                    rules > prompts dealt by deal() (no type twice in a row, a guess and a drawing in every course, prefers
-                    prompts not seen in this browser) > course breaks > "the check": a receipt with every prompt as a line
-                    item, a meaningless compatibility % (mostly from how in sync they were), three adjectives from hidden
-                    traits (TRAITS), a verdict, chef's notes, their drawings, saved/shared as a PNG drawn on a canvas.
-                    Prompt kinds: guess (newlywed-style multiple choice), scale (0-10 guess), lightning (5 this-or-that,
-                    point on GO), jinx (say it on GO), draw (each draws on the phone with a timer; some blind), corpse (top
-                    half / bottom half), table (off-phone napkin tasks), theory (hypotheticals), showdown. All prompts are in
-                    PROMPTS at the top of the script; in guess/scale prompts {A} becomes "you" for the person answering, so
-                    write them with "would", never "is {A}" / "does {A}". Sound is synthesized and off by default; the game
-                    in progress is in localStorage (compat-test-game). ?preview=check shows a fake finished game.
+                    between-us.html (2026-12-03 as compatibility-test; rebuilt and renamed 2026-12-04): a deck of cards
+                    for two people who already know each other, out at dinner. Standalone like goo-dubstep (in the tree
+                    under experience/, new tab; short address carriemarkusen.net/between-us = between-us.html at the root,
+                    a redirect; /compatibility is gone). Version 1 (commit 7608cab) was a scored game-show game ending in a
+                    receipt; Carrie found it too punny, too fast, too much staring at the phone, a jackbox knockoff.
+                    How it works now: welcome card with `> new` (pick a keyword, then names; Carrie found the old
+                    one-screen welcome confusing) and `> load` (type the keyword; new/load as in games). Saved on this phone
+                    only, localStorage "between-us-v5:<keyword>"; v4 and older keys are
+                    deleted on load (Carrie cleared all keywords 2026-12-05); same phone only by Carrie's choice. Then turns. On your turn you pick a kind (conversation; pen, paper and the table;
+                    a walk; room to get close; the phone cards were folded into conversation, Carrie didn't want
+                    "your phones" as a choice), get one card addressed to you with the partner's name in it
+                    ({them} in CARDS), do it, share it while the partner just listens, tap: the phone goes across. Nothing
+                    is secret (Carrie: more fun seeing the kind and the card). Each person has their own seen list; a
+                    card one person had can come round to the other later at random (Carrie: no strategy), only never
+                    within CALLBACK_AFTER (6) turns. Depth 1-3 per card is back as a warm-up only (Carrie got "a habit
+                    that used to annoy you" first): a person's first two cards are always 1s, then 2s and 3s mix in. A known keyword
+                    resumes exactly where they were (screen, whose turn, card). Top right during turns: each person's distinct cards done out of the whole deck
+                    ("carrie 4/76 · sam 3/76"; the keyword shows there before names are in). The choose screen shows, per kind, how many of it the person whose turn it is has done
+                    ("conversation 3/48"). Back: card > choose (pick another
+                    kind); choose > the previous card. Plain black, JetBrains Mono, lowercase, `> ` green options.
+                    Checked in node (turns alternate, no repeats per person, callbacks 9+ turns apart, crash resume).
+                    Carrie's taste in cards (she is reviewing them one by one, 2026-12-04):
+                    - Why turns: she struggles with "each of you think about yourself, then share"; she doesn't want
+                      one person thinking about their own answer while the other shares. One person explores, the
+                      other is off duty and listens.
+                    - Concrete, with a rule or a made thing, like "draw a map of a place from your childhood and walk
+                      the other through it". Kept: "air one tiny grievance... they just say 'fair.'", "forge their
+                      signature from memory. they sign underneath it.", "open your photos to this date in an earlier
+                      year... what was just outside the frame."
+                    - Cut: generic or whimsical ("your lives have a soundtrack", "the story behind the art on the
+                      wall"), improv, inventing strangers' stories, quizzing each other, "both do it, then compare",
+                      the inside-your-head group (picture an apple, whose voice is your inner voice; the rest of that
+                      group was removed too, 17x6 and "the shape of the year" kept to test), "closest you came to a
+                      completely different life", "feed the other one bite of dessert".
+                    - Listening, compliments and grievances are welcome, but not in a worksheet/therapy voice ("make
+                      three true statements that start with we are both...", "the other can't give advice, only ask
+                      questions"). Say them like a friend would, with a simple rule ("say it now. it's expired.").
+                    - "tomorrow, leave something at home for them to find" was marked reword (now one person).
+                    - Kept in review round 3: their face when concentrating, 17x6 out loud, "say it now. it's
+                      expired.", the view from your side of the bed. With one person per turn, the inside-your-head
+                      cards may work after all (17x6 kept).
+                    - But not abstract introspection: "do the months have a place in space for you?" cut (and its pen
+                      twin). Concrete tasks yes, "describe your mind" no.
+                    - Strange is good, shame is not (round 4): "the strangest thing you've done alone, that nobody saw"
+                      read as negative (framing yourselves as strange, hiding from people). Her direction: "is there
+                      anything strange you'd like to share?", "what's the strangest thing about the other person?".
+                      Secretive framings ("that they don't know about", "you'd never defend in public", "a secret you
+                      kept") were opened up the same way.
+                    - Future cards need a present reward (round 4): "tomorrow, leave something for them to find" relies
+                      on an action that can't happen now. Future scenarios are fine if something happens at the table
+                      ("for the rest of tonight, say yes...", "do it their way for the rest of the night").
+                    - "the best night of your life that they weren't part of": reword (now "one of the best nights of
+                      your life from before you met"). Kept: pressing bits of the meal into a napkin, tracing a word on
+                      their palm, choosing every turn on the walk.
+                    - Round 5: a written prediction to open in a year: cut (payoff only in the future; the "find it by
+                      accident in a year" receipt note went too). "plan one hour of their next free day. they have to
+                      go along with it": cut, "i don't like telling someone what to do" ("order for them" became "let
+                      them order for you"; "they will" dropped from the morning-routine card). Kept: "what's the
+                      strangest thing about them? be specific. they'll want to know." Reword: "a small ritual you have
+                      when you're home alone? show them how it goes."
+                    - Round 6: became "describe your favorite things to do when you're home alone" (her wording).
+                      Tacked-on asides read as weird ("they've never seen that either" removed). "they can only say
+                      'and then?'" is weird; she preferred the earlier "share a problem you're carrying. the other
+                      can't give advice, only ask questions" (restored; so that rule is fine after all). "explain
+                      something they don't understand" is good on its own, especially letting the partner pick the
+                      topic; "using things on the table as props" bolted on spoiled it. Table-prop cards need a better
+                      idea than props-for-explaining; none she's liked yet.
+                    - Round 7 (table): "set a dinner table for six people you both know, objects as guests": "hate hate
+                      hate. pretentious and irrelevant" (no symbolic games about other people). Cut: eyes closed, a bite
+                      from their plate, name the tastes. Kept: lay out the place you first met with what's on the
+                      table; a sugar packet per year together, one word each. What works on the table: objects as a
+                      map of your own shared history, not as props for a game.
+                    - Round 8: cut "rebuild your home on the table, move one thing" and "swap something you're
+                      wearing". Offered table cards laying out where you've lived / your ordinary day: she took the
+                      idea but not the props, as plain questions: "walk them through every time you've moved" (deeper,
+                      depth 3) and "describe something random that reminds you of them". Lean: the staging gimmick
+                      adds little; the question underneath is what she wants.
+                    - Round 9: "things on the table" folded into pen and paper ("pen, paper and the table"). Cut: look
+                      at an object for ten seconds and describe it eyes closed (memory/perception tests again), "find
+                      a window you'd like to live behind". Kept: "show them your last five searches. no deleting."
+                    - Round 10: cut "write down every word that only means something in your house, define each for a
+                      stranger" (an audience that isn't there). Kept: scars drawn on an outline with their stories,
+                      whispering what you'd never say at a normal volume. "which of their stories have you heard the
+                      most times?": "the first sentence is interesting enough", so the clever second clause went. Lean:
+                      one clean question beats a question plus a twist. Round 11 confirmed it: trimmed versions of
+                      "twelve-year-old them", "opinions they changed", "describe their laugh" all kept. Cut: "which of
+                      their friends do you like best" (ranking people outside the couple).
+                    - Round 12: kept "how can you tell from across a room they're ready to leave a party", "which of
+                      their phrases have you started saying", "met ten years earlier, would it have worked?" (trimmed).
+                      Cut: "what does the other do differently when you're in the room?"
+                    - Round 13: kept "your week, only the parts too small to ever mention", "what do you secretly do the
+                      wrong way around the house, on purpose?". Cut: "explain your job as if they have to do it
+                      tomorrow". "take one minute of silence and look around, tell them the detail they missed": "too
+                      specific in timing", but she likes the environment question (now "look around. tell them a detail
+                      you think they missed."). No exact durations at all (round 14): all timings removed; even
+                      "raise a hand at exactly one minute" and the 36-questions four-minute stare were cut.
+                    - Round 15: trimmed "something you changed because of them" (the "they never noticed" tail went).
+                      "recently", not "today"/"this week" (applied to the almost-said, small-decision and rehearsed-
+                      sentence cards). Kept: what's in your home only because of them that you'd quietly get rid of;
+                      an unspoken rule between you, say it.
+                    - Round 16: "a true story you've never told anyone" became "...you don't usually share" (softer
+                      than absolutes like never/anyone). Kept: a rule you've broken that you're still a little proud
+                      of. Cut: the most you've trusted a stranger; at twenty, what did you think your life would look
+                      like (describe the apartment).
+                    - Round 17: compliment card trimmed to "...most often and rarely say." (kept). Kept: something about
+                      yourself you've never been able to explain. Cut: the stretch of life you skip when telling your
+                      story; "find a topic you've never talked about (it can't be work, family...)" (rules-heavy).
+                    - Round 18 (my predictions shown first; 3 of 4 right): cut describing the room from memory (memory
+                      test). The dream map became her wording: "a place that's important to you, or that you remember
+                      really well" (real places, not dreams). Trimmed and kept: "draw their ear.", "write instructions
+                      for looking after you when you're sick."
+                    - Round 19 (2 of 4 predictions right): cut the childhood map (covered by her map card), drawing your
+                      own hand from memory, and "draw their shoes from under the table" (I guessed keep). Kept "write
+                      their name over and over until it stops looking like a word" "because it's artsy" (I guessed
+                      cut): artsy wreck-style making beats the perception-trick rule.
+                    - Round 20 (1 of 4 right): napkin rubbings kept, with "date it." added (made things get dated, like
+                      the pressed-meal napkin). Cut: tear a napkin into your floor plan; a hidden note for whoever sits
+                      here next (strangers again). "draw them while they read the menu. they're not allowed to stop
+                      reading" became just "draw them." Simplest form wins, again.
+                    - Round 21 (2 of 4): cut the blind-contour face (plain "draw them." is enough), the home path as one
+                      line (overbuilt), "list every object older than your relationship" (I guessed keep), the
+                      diagram card (duplicate of "name something they've never understood").
+                    - Round 22 (3 of 4 right, the 4th unclear): family tree trimmed and kept; cut directions to a hidden
+                      spot and the second map card. The boring-things list: "i like it but i kind of don't get it", so
+                      it now says what it means, with examples (which sock goes on first, your favorite stair).
+                      Clarity matters: a clever title for a list is less clear than saying what to write.
+                    - Round 23: the clarified boring-facts card was cut after all; "the most boring photo on your phone"
+                      cut too (I guessed keep): "boring" as a hook isn't landing. Kept: read your most recent note out
+                      loud, no context. Cut: one earbud, the last song you listened to alone.
+                    - Round 24 (4 of 4 right): kept the saved-maps place you've never been, the last photo before you
+                      met, the oldest message between you read aloud. Cut the phones-face-down rule card.
+                    - Round 25 (walk): cut counting lit windows/red doors (a game). Kept: into the first place still open
+                      neither of you has been inside; something on a familiar street they've never noticed.
+                    - Round 26 (2 of 4): "walk until you say stop. look up. describe what's there": "too nebulous, it's
+                      weird". Cut "before you get home, the one thing you'll remember about tonight" (I guessed keep;
+                      summing-up/reflection cards miss). Kept: sit beside them for the next turn; hold their hand under
+                      the table and describe it eyes closed (trimmed).
+                    - Round 27 (1 of 4 fully right): cut the silent walk then best thing noticed. Kept foot against foot,
+                      and hand-holding across the table (I guessed cut as a near-duplicate; she's fine with several
+                      simple touch cards). "fix something on them: a collar, a stray hair" became her "point to your
+                      favorite thing on them."
+                    - Round 28 (2 of 4): room to get close is all kept now: kiss somewhere unusual (with "the inside of
+                      the wrist counts" kept: a concrete example she likes), count their pulse (I guessed cut), rest
+                      your foreheads together. Cut "let them order for you" (no directing each other, either way).
+                    - Round 29 (3 of 4): no restaurant/menu cards at all now (unexpected dish cut, I guessed keep; ask the
+                      server cut). Morning routine cut (future payoff). Childhood meal kept, trimmed to "...that they
+                      could cook it."
+                    - Round 30 (3 of 4): "do one of their habits their way for the rest of the night" became her "point
+                      out one of their habits." Cut "say yes to everything they suggest tonight" and the small decision
+                      walked through the long way. Kept the sentence you rehearsed before saying it out loud.
+                    - Round 31: "a night from before you met that you still think about. tell it slowly." replaced the
+                      best-nights card. The strange card is now exactly her words: "is there anything strange you'd
+                      like to share?" Cut the odd belief you'd defend all night.
+                    - Round 32 (2 of 4, plus one in her words): cut "a story you've been saving for the right moment"
+                      ("too nebulous"), the problem-as-a-plot card. Watch-again card is her wording: "which moment of
+                      your life would you like to watch as a film?" Kept: complain about anything, they agree.
+                    - Round 33: trimmed and kept "a time you watched them do something well"; bragged-about card trimmed
+                      to "...you've bragged about? who did you tell?" (she kept that tail). "describe them the way you
+                      would to someone about to meet them": keep, moved to room to get close (I guessed cut). Cut "what
+                      they do that you'd be sad to see them stop". Room to get close is for earnest cards too, not
+                      only touch.
+                    - Round 34 (3 of 4): kept "one small thing they do you've quietly decided to live with" (trimmed) and
+                      "a habit that used to annoy you and now you'd miss". Cut the recurring argument and arguing their
+                      side (I guessed keep): no arguments as material at all.
+                    - Round 35 (2 of 4, plus a move): kept "something they'd love but would never ask for" (trimmed) and
+                      "tell their life story as you understand it". Cut "an early version of them you miss". "something
+                      from your life before them that you let go of" (trimmed) moved to room to get close: she reads
+                      that kind as "getting closer/deeper", and wants the heavier personal cards there rather than in
+                      conversation.
+                    - Later: "a lot of the conversation cards are too deep". 12 moved to room to get close (almost said,
+                      a story you don't usually share, the unspoken rule, every move, anything strange, the night before
+                      you met, what you can't explain about yourself, a problem you're carrying, watching them do
+                      something well, the compliment, the expired annoyance, their life story). Conversation is for
+                      light, everyday cards; anything vulnerable or earnest goes to room to get close.
 images/sketchbook/  liquid-goo.mp4 and cloud-sim.mp4 (800x600 H.264 loops) with -poster.jpg first frames
 images/placeholder.svg  flat #111111 box; now only used by silly and holo mode styles
 favicon.svg         green :) on black
@@ -217,7 +375,7 @@ Every page is laid out on fixed grid lines (`basic-grid/basic-grid.html` shows t
 
 Every page: skip link, then `<div class="screen">` (fixed, full viewport) holding:
 - `<header class="band band-top">`: `:) <3 *` (`.band-mark`, a link home (`index.html`) with no hover state; white, except green on the home page (`<html data-page="home">`); the only link to home, which isn't in the tree; the `:)` is `.sidebar-label`, which rage and silly turn into `:(`), then `.titlebar` with the page's path (`.titlebar-path`, gray) on the right, ending at c5. Since 2026-11-24 the mark is body type (was margin type), and the path, the status bar's uptime and clock, and the tree are `--h3-type` (0.5 band). The tag after the path (`[ explore ]` until 2026-11-24) is now empty on every page and hidden when empty; the scripts still fill it briefly (`[ press esc ]`, `[ move to slash ]`, the WebGL2 error), and it then shows to the left of the path. The bands run from c1 to c5; a long path is cut off at the window's left edge (c2 + margin A).
-- `<nav class="tree">`: from c1 to c2, from r3 to r6. `~/carries-brain` (links to `carries-brain.html`), then `sketchbook/` > `design` > `portfolio-grid`, then `webgl` > `liquid-goo`, `cloud-sim`, `slime-brain` (design listed first since 2026-11-23, in the tree and in `ls`; no `.glsl` in the tree since 2026-11-23; captions, paths and the command line keep it) (nested `ul.tree-sub`, indented 2ch). All names gray except the current page (`aria-current="page"`), which is white with a green ` <` pointer (2026-11-23; before, all names were white). The experiment entries link to `webgl.html#<id>`. After sketchbook and a blank line (`.tree-gap`), `experience/` (2026-11-24, first called `experiments/`; a plain label, `.tree-folder`, gray, not a page or a command-line place; the real folder is still `experiments/`) holds `goo-dubstep` and `compatibility-test` (2026-12-03, same setup; see Files); goo-dubstep opens `experiments/goo-dubstep.html` in a new tab (`target="_blank"`). That page is standalone, with no way back to the site, so it can be shared as a link on its own (carriemarkusen.net/experiments/goo-dubstep). The short address carriemarkusen.net/goo-dubstep is `goo-dubstep.html` at the root, a redirect page (like web-experiments.html) that sends visitors to the experiment; the tree still links to the experiment directly. Renamed from liquid-goo-dubstep on 2026-11-24; its saved-settings keys in this browser's storage keep the old name (`liquid-goo-dubstep-settings` etc.) so nothing saved is lost.
+- `<nav class="tree">`: from c1 to c2, from r3 to r6. `~/carries-brain` (links to `carries-brain.html`), then `sketchbook/` > `design` > `portfolio-grid`, then `webgl` > `liquid-goo`, `cloud-sim`, `slime-brain` (design listed first since 2026-11-23, in the tree and in `ls`; no `.glsl` in the tree since 2026-11-23; captions, paths and the command line keep it) (nested `ul.tree-sub`, indented 2ch). All names gray except the current page (`aria-current="page"`), which is white with a green ` <` pointer (2026-11-23; before, all names were white). The experiment entries link to `webgl.html#<id>`. After sketchbook and a blank line (`.tree-gap`), `experience/` (2026-11-24, first called `experiments/`; a plain label, `.tree-folder`, gray, not a page or a command-line place; the real folder is still `experiments/`) holds `goo-dubstep` and `between-us` (2026-12-03, same setup; see Files); goo-dubstep opens `experiments/goo-dubstep.html` in a new tab (`target="_blank"`). That page is standalone, with no way back to the site, so it can be shared as a link on its own (carriemarkusen.net/experiments/goo-dubstep). The short address carriemarkusen.net/goo-dubstep is `goo-dubstep.html` at the root, a redirect page (like web-experiments.html) that sends visitors to the experiment; the tree still links to the experiment directly. Renamed from liquid-goo-dubstep on 2026-11-24; its saved-settings keys in this browser's storage keep the old name (`liquid-goo-dubstep-settings` etc.) so nothing saved is lost.
 - `<main id="main" class="window">`: from c2 + margin A to c5, from one band below the top band (r2 + band) to one band above the bottom band. Sketchbook, WebGL and design content starts at the window's left edge (the first column's content), with the command (`<p class="cmd">`, CSS adds `> `) on r3 and its output one band (margin B) below. The sketchbook header spans all three columns; the WebGL and design thumbnails fill the columns in order (square, one column wide).
 - `<footer class="band band-bottom statusbar">`: the command line (`carrie@brain ~>`, body type size; JetBrains Mono ligatures merge `~>` into one squiggly arrow, which Carrie wants) and uptime and clock on the right, all hanging from the band's top edge.
 
